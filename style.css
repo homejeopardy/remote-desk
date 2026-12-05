@@ -28,7 +28,7 @@ label.check.small { font-size: 13px; }
 #bar .group { display: flex; gap: 6px; align-items: center; }
 #bar .right { margin-left: auto; }
 .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--card); color: var(--dim); white-space: nowrap; }
-.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+.pill.ok { color: var(--ok); cursor: pointer; } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
 .menu { position: relative; }
 .pop { position: absolute; top: calc(100% + 4px); left: 0; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 5px; min-width: 250px; display: flex; flex-direction: column; box-shadow: 0 8px 30px #0008; z-index: 5; }
 .pop button { border: 0; text-align: left; background: none; padding: 7px 9px; border-radius: 6px; }

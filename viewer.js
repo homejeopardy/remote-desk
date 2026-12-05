@@ -147,10 +147,21 @@
     video.play().then(() => { if (needTap) { needTap = false; hideNote(); } })
       .catch(() => { needTap = true; showNote('Tap here to show the screen'); });
   }
+  // iOS only counts a finished tap (touchend / click) as permission to start video
+  function tryStartFromTap() { if (needTap || (mode === 'direct' && video.paused)) startVideo(); }
+  stage.addEventListener('touchend', tryStartFromTap, { passive: true });
+  stage.addEventListener('click', tryStartFromTap);
+  // tapping the status label switches between the direct picture and the relay
+  $('pill').addEventListener('click', () => {
+    if (!welcomed || mode !== 'direct') return;
+    send({ t: 'mode', mode: 'relay' }); setMode('relay');
+    flash('Switched to the relay picture (slower, but works everywhere)');
+  });
   function setMode(m) {
     if (m === mode) return;
     mode = m;
     if (m === 'relay') {
+      if (needTap) { needTap = false; hideNote(); }
       try { pc && pc.close(); } catch {}
       pc = null; dc = null;
       video.hidden = true; canvas.hidden = false;
@@ -323,7 +334,7 @@
     if (!welcomed) return;
     stage.focus(); closeMenus();
     e.preventDefault();
-    if (needTap || (mode === 'direct' && video.paused)) { startVideo(); if (needTap) return; }
+    if (needTap) { startVideo(); return; } // this tap only starts the picture
     if (e.pointerType === 'touch') return touchDown(e);
     const p = toMac(e); if (!p) return;
     stage.setPointerCapture(e.pointerId);
