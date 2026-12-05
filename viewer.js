@@ -166,7 +166,7 @@
       pc = null; dc = null;
       video.hidden = true; canvas.hidden = false;
       send({ t: 'keyframe' });
-    } else if (m === 'direct') { video.hidden = false; canvas.hidden = true; }
+    } else if (m === 'direct') { video.hidden = false; canvas.hidden = !VIA_CANVAS; }
     renderPill();
   }
 
@@ -215,8 +215,21 @@
       frames++; hideNote();
     } catch {}
   });
+  // iPhone/iPad: iOS decodes the direct video but often won't show the <video> element without a
+  // "play" permission it keeps refusing. So there each decoded frame is copied onto the canvas,
+  // the same surface the relay draws on, which iOS always shows.
+  const VIA_CANVAS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || params.get('viacanvas') === '1';
+  let lastPainted = 0;
+  function paintDirect() {
+    if (!VIA_CANVAS || mode !== 'direct' || !video.videoWidth) return;
+    if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+    try { cctx.drawImage(video, 0, 0); lastPainted = Date.now(); } catch { return; }
+    canvas.hidden = false;
+    if (needTap) { needTap = false; hideNote(); } // the picture is showing, no tap needed
+  }
+  if (VIA_CANVAS) setInterval(paintDirect, 66); // in case frame callbacks don't come
   if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
-    const tick = () => { if (mode === 'direct') frames++; video.requestVideoFrameCallback(tick); };
+    const tick = () => { if (mode === 'direct') { frames++; paintDirect(); } video.requestVideoFrameCallback(tick); };
     video.requestVideoFrameCallback(tick);
   }
   setInterval(() => { fps = frames; frames = 0; renderPill(); }, 1000);
