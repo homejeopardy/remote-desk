@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remote Desk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<section id="join">
+  <form id="joinForm" autocomplete="off">
+    <h1>Remote Desk</h1>
+    <p class="sub">Use a Mac from anywhere. The Mac shows its room code and passcode in its Remote Desk window.</p>
+    <label>Room code <input id="room" maxlength="12" spellcheck="false" autocapitalize="characters" required></label>
+    <label>Passcode <input id="pass" maxlength="20" spellcheck="false" autocapitalize="characters" required></label>
+    <label>Your name <span class="opt">(shown on the Mac)</span> <input id="name" maxlength="40"></label>
+    <label class="check"><input type="checkbox" id="remember"> Remember on this computer</label>
+    <button type="submit" id="go">Connect</button>
+    <p id="joinStatus" class="status" role="status"></p>
+  </form>
+</section>
+
+<section id="desk" hidden>
+  <header id="bar">
+    <div class="group">
+      <select id="target" title="Which screen">
+        <option value="mirror">Mirror the Mac's screen</option>
+        <option value="extend">Extend: add a screen for this window</option>
+      </select>
+      <select id="quality" title="Picture quality">
+        <option value="low">Low quality</option>
+        <option value="medium" selected>Medium quality</option>
+        <option value="high">High quality</option>
+      </select>
+      <label class="check small" id="retinaWrap" hidden title="Twice the pixels for sharper text; needs a fast connection"><input type="checkbox" id="retina"> Sharp</label>
+    </div>
+    <div class="group">
+      <div class="menu">
+        <button type="button" data-menu="keysMenu">Keys ▾</button>
+        <div class="pop" id="keysMenu" hidden>
+          <button data-combo="cmd,tab">⌘ Tab — switch app</button>
+          <button data-combo="cmd,space">⌘ Space — Spotlight</button>
+          <button data-combo="ctrl,up">Mission Control</button>
+          <button data-combo="cmd,q">⌘ Q — quit app</button>
+          <button data-combo="cmd,w">⌘ W — close window</button>
+          <button data-combo="cmd,h">⌘ H — hide app</button>
+          <button data-combo="alt,cmd,esc">⌥ ⌘ Esc — force quit</button>
+          <button data-combo="cmd,shift,four">⌘ ⇧ 4 — screenshot</button>
+          <button data-combo="esc">Esc</button>
+          <hr>
+          <label class="check"><input type="checkbox" id="ctrlCmd"> Ctrl key acts as ⌘</label>
+        </div>
+      </div>
+      <div class="menu">
+        <button type="button" data-menu="clipMenu">Clipboard ▾</button>
+        <div class="pop" id="clipMenu" hidden>
+          <button id="clipSend">Paste my clipboard on the Mac</button>
+          <button id="clipGet">Copy the Mac's clipboard here</button>
+          <button id="typeText">Type some text…</button>
+        </div>
+      </div>
+      <button type="button" id="fs" title="Full screen">Full screen</button>
+    </div>
+    <div class="group right">
+      <span id="pill" class="pill">Connecting…</span>
+      <button type="button" id="leave" class="danger">Disconnect</button>
+    </div>
+  </header>
+  <div id="stage" tabindex="0">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="canvas" hidden></canvas>
+    <div id="note" class="note" hidden></div>
+  </div>
+</section>
+
+<dialog id="typeDlg">
+  <form method="dialog">
+    <p>Text to type on the Mac:</p>
+    <textarea id="typeBox" rows="5"></textarea>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="primary">Type it</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="common.js?v=1"></script>
+<script src="keys.js?v=1"></script>
+<script src="viewer.js?v=1"></script>
+</body>
+</html>
