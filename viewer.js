@@ -136,6 +136,13 @@
   }
   $('leave').onclick = () => leave('Disconnected.');
 
+  // phones (iPhone in Low Power Mode especially) won't start a video without a tap
+  let needTap = false;
+  function startVideo() {
+    if (!video.srcObject) return;
+    video.play().then(() => { if (needTap) { needTap = false; hideNote(); } })
+      .catch(() => { needTap = true; showNote('Tap here to show the screen'); });
+  }
   function setMode(m) {
     if (m === mode) return;
     mode = m;
@@ -156,12 +163,18 @@
     const mine = pc;
     pc.ontrack = e => {
       video.srcObject = e.streams[0] || new MediaStream([e.track]);
-      video.play().catch(() => {});
+      startVideo();
       try { e.receiver.playoutDelayHint = 0; e.receiver.jitterBufferTarget = 0; } catch {}
     };
     pc.ondatachannel = e => {
       dc = e.channel;
-      dc.onopen = () => { setMode('direct'); hideNote(); sendView(); };
+      dc.onopen = () => {
+        setMode('direct'); hideNote(); sendView();
+        // some phones never decode the direct video: if no picture shows up, use the relay instead
+        setTimeout(() => {
+          if (pc === mine && mode === 'direct' && !video.paused && !video.videoWidth) { send({ t: 'mode', mode: 'relay' }); setMode('relay'); }
+        }, 8000);
+      };
       dc.onmessage = ev => { try { fromHost(JSON.parse(ev.data), 'dc'); } catch {} };
       dc.onclose = () => { if (pc === mine && welcomed) setMode('relay'); };
     };
@@ -292,6 +305,7 @@
     if (!welcomed) return;
     stage.focus(); closeMenus();
     e.preventDefault();
+    if (needTap || (mode === 'direct' && video.paused)) { startVideo(); if (needTap) return; }
     if (e.pointerType === 'touch') return touchDown(e);
     const p = toMac(e); if (!p) return;
     stage.setPointerCapture(e.pointerId);

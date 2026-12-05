@@ -49,3 +49,13 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
 dialog::backdrop { background: #0009; }
 dialog textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+/* phones: tighter toolbar so it fits */
+@media (max-width: 600px) {
+  #bar { gap: 6px; padding: 5px 6px; }
+  #bar .group { gap: 4px; flex-wrap: wrap; }
+  #bar button, #bar select { padding: 4px 7px; font-size: 13px; }
+  #target { max-width: 52vw; }
+  #quality { max-width: 34vw; }
+  .pop { min-width: 220px; }
+}
