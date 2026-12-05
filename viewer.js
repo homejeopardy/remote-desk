@@ -205,6 +205,20 @@
     video.requestVideoFrameCallback(tick);
   }
   setInterval(() => { fps = frames; frames = 0; renderPill(); }, 1000);
+  // if direct video plays but is solid black for ~6 s, switch to the relay (which sends plain pictures)
+  const probe = document.createElement('canvas'); probe.width = probe.height = 16;
+  const pctx = probe.getContext('2d', { willReadFrequently: true });
+  let blackChecks = 0;
+  setInterval(() => {
+    if (!welcomed || mode !== 'direct' || video.paused || !video.videoWidth || fps === 0) { blackChecks = 0; return; }
+    try {
+      pctx.drawImage(video, 0, 0, 16, 16);
+      const d = pctx.getImageData(0, 0, 16, 16).data;
+      let max = 0; for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+      blackChecks = max < 10 ? blackChecks + 1 : 0;
+    } catch { blackChecks = 0; }
+    if (blackChecks >= 3) { blackChecks = 0; send({ t: 'mode', mode: 'relay' }); setMode('relay'); flash('The direct picture was black, so this switched to the relay'); }
+  }, 2000);
   setInterval(() => {
     if (!welcomed) return;
     send({ t: 'ping', at: Date.now() });
