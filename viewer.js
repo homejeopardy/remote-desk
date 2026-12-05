@@ -266,40 +266,129 @@
 
   let pendingMove = null, moveTimer = null;
   function flushMove() { moveTimer = null; if (pendingMove) { input(pendingMove); pendingMove = null; } }
+  function queueMove(p, m) {
+    pendingMove = { e: 'move', x: p.x, y: p.y, m };
+    if (!moveTimer) moveTimer = setTimeout(flushMove, mode === 'relay' ? 50 : 12);
+  }
+  let wheelAcc = { dx: 0, dy: 0 }, wheelTimer = null;
+  function queueWheel(dx, dy, m) {
+    wheelAcc.dx += dx; wheelAcc.dy += dy;
+    if (!wheelTimer) wheelTimer = setTimeout(() => {
+      wheelTimer = null;
+      const dxr = Math.round(wheelAcc.dx), dyr = Math.round(wheelAcc.dy);
+      wheelAcc = { dx: 0, dy: 0 };
+      if (dxr || dyr) input({ e: 'wheel', dx: dxr, dy: dyr, m });
+    }, mode === 'relay' ? 60 : 16);
+  }
+
+  // ---- mouse, pen, trackpad ----
   stage.addEventListener('pointermove', e => {
     if (!welcomed) return;
+    if (e.pointerType === 'touch') return touchMove(e);
     const p = toMac(e); if (!p) return;
-    pendingMove = { e: 'move', x: p.x, y: p.y, m: mods(e) };
-    if (!moveTimer) moveTimer = setTimeout(flushMove, mode === 'relay' ? 50 : 12);
+    queueMove(p, mods(e));
   });
   stage.addEventListener('pointerdown', e => {
     if (!welcomed) return;
     stage.focus(); closeMenus();
+    e.preventDefault();
+    if (e.pointerType === 'touch') return touchDown(e);
     const p = toMac(e); if (!p) return;
     stage.setPointerCapture(e.pointerId);
     flushMove();
     input({ e: 'down', b: e.button, n: e.detail || 1, x: p.x, y: p.y, m: mods(e) });
-    e.preventDefault();
   });
   stage.addEventListener('pointerup', e => {
     if (!welcomed) return;
+    if (e.pointerType === 'touch') return touchUp(e, false);
     const p = toMac(e); if (!p) return;
     flushMove();
     input({ e: 'up', b: e.button, n: e.detail || 1, x: p.x, y: p.y, m: mods(e) });
   });
+  stage.addEventListener('pointercancel', e => { if (welcomed && e.pointerType === 'touch') touchUp(e, true); });
   stage.addEventListener('contextmenu', e => e.preventDefault());
-  let wheelAcc = { dx: 0, dy: 0 }, wheelTimer = null;
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     if (!welcomed) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-    wheelAcc.dx += e.deltaX * k; wheelAcc.dy += e.deltaY * k;
-    if (!wheelTimer) wheelTimer = setTimeout(() => {
-      wheelTimer = null;
-      input({ e: 'wheel', dx: Math.round(wheelAcc.dx), dy: Math.round(wheelAcc.dy), m: mods(e) });
-      wheelAcc = { dx: 0, dy: 0 };
-    }, mode === 'relay' ? 60 : 16);
+    queueWheel(e.deltaX * k, e.deltaY * k, mods(e));
   }, { passive: false });
+
+  // ---- touch screens (phone, iPad) ----
+  // tap = click · double tap = double-click · drag one finger = scroll
+  // press and hold, then drag = click-and-drag · two-finger tap = right-click · two-finger drag = scroll
+  const T = { pts: new Map(), mode: null, start: null, startP: null, last: null, timer: null, moved: false, lastTap: 0, lastTapP: null };
+  const TOUCH_SCROLL = 1.6, SLOP = 10;
+  function centroid() { let x = 0, y = 0; for (const p of T.pts.values()) { x += p.x; y += p.y; } return { x: x / T.pts.size, y: y / T.pts.size }; }
+  function touchDown(e) {
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+    T.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!store.get('touchHint', false)) {
+      store.set('touchHint', true);
+      showNote('Tap = click · drag = scroll · hold, then drag = drag · two-finger tap = right-click');
+      clearTimeout(flashT); flashT = setTimeout(hideNote, 5000);
+    }
+    if (T.pts.size === 1) {
+      T.mode = 'pending'; T.start = { x: e.clientX, y: e.clientY }; T.startP = toMac(e); T.moved = false;
+      clearTimeout(T.timer);
+      T.timer = setTimeout(() => {
+        if (T.mode !== 'pending' || !T.startP) return;
+        T.mode = 'drag';                       // held still: start a click-and-drag
+        input({ e: 'move', x: T.startP.x, y: T.startP.y, m: 0 });
+        input({ e: 'down', b: 0, n: 1, x: T.startP.x, y: T.startP.y, m: 0 });
+        flash('Dragging');
+      }, 500);
+    } else if (T.pts.size === 2) {
+      clearTimeout(T.timer);
+      if (T.mode === 'drag' && T.startP) input({ e: 'up', b: 0, n: 1, x: T.startP.x, y: T.startP.y, m: 0 });
+      T.mode = 'two'; T.moved = false; T.last = centroid();
+    }
+  }
+  function touchMove(e) {
+    if (!T.pts.has(e.pointerId)) return;
+    T.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (T.mode === 'pending' && Math.hypot(e.clientX - T.start.x, e.clientY - T.start.y) > SLOP) {
+      clearTimeout(T.timer);
+      T.mode = 'scroll'; T.last = { x: e.clientX, y: e.clientY };
+      if (T.startP) input({ e: 'move', x: T.startP.x, y: T.startP.y, m: 0 }); // scroll whatever is under the finger
+    }
+    if (T.mode === 'scroll') {
+      queueWheel(-(e.clientX - T.last.x) * TOUCH_SCROLL, -(e.clientY - T.last.y) * TOUCH_SCROLL, 0);
+      T.last = { x: e.clientX, y: e.clientY };
+    } else if (T.mode === 'drag') {
+      const p = toMac(e); if (p) queueMove(p, 0);
+    } else if (T.mode === 'two') {
+      const c = centroid();
+      if (!T.moved && Math.hypot(c.x - T.last.x, c.y - T.last.y) > SLOP) T.moved = true;
+      if (T.moved) { queueWheel(-(c.x - T.last.x) * TOUCH_SCROLL, -(c.y - T.last.y) * TOUCH_SCROLL, 0); T.last = c; }
+    }
+  }
+  function touchUp(e, cancelled) {
+    if (!T.pts.has(e.pointerId)) return;
+    T.pts.delete(e.pointerId);
+    clearTimeout(T.timer);
+    const p = T.startP;
+    if (T.mode === 'pending' && !cancelled && p) {
+      // a tap: click where the finger was (a quick second tap nearby makes a double-click)
+      const dbl = Date.now() - T.lastTap < 400 && T.lastTapP && Math.hypot(p.x - T.lastTapP.x, p.y - T.lastTapP.y) < 0.02;
+      const n = dbl ? 2 : 1;
+      input({ e: 'move', x: p.x, y: p.y, m: 0 });
+      input({ e: 'down', b: 0, n, x: p.x, y: p.y, m: 0 });
+      input({ e: 'up', b: 0, n, x: p.x, y: p.y, m: 0 });
+      T.lastTap = dbl ? 0 : Date.now(); T.lastTapP = p;
+    } else if (T.mode === 'drag') {
+      flushMove();
+      const q = toMac(e) || p;
+      if (q) input({ e: 'up', b: 0, n: 1, x: q.x, y: q.y, m: 0 });
+    } else if (T.mode === 'two' && !T.moved && !cancelled && p) {
+      // the first finger to lift ends a two-finger tap
+      input({ e: 'move', x: p.x, y: p.y, m: 0 });
+      input({ e: 'down', b: 2, n: 1, x: p.x, y: p.y, m: 0 });
+      input({ e: 'up', b: 2, n: 1, x: p.x, y: p.y, m: 0 });
+    }
+    if (T.pts.size === 0) T.mode = null;
+    else if (T.mode === 'two') T.mode = 'twoEnding'; // the other finger is ignored until it lifts
+  }
 
   const held = new Set();
   function macKey(code) {
