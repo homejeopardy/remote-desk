@@ -64,7 +64,11 @@
   }
   function sayHello() {
     if (!relay) return;
-    relay.send('host', { t: 'hello', cid, name: store.get('name', ''), relayOnly: FORCE_RELAY, ua: navigator.platform || '' });
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua);
+    const mobile = ios || /Android|Mobile/.test(ua) || matchMedia('(pointer: coarse)').matches;
+    relay.send('host', { t: 'hello', cid, name: store.get('name', ''), relayOnly: FORCE_RELAY, mobile, h264: ios || safari });
   }
   // keep knocking until the Mac answers (it may come online later)
   setInterval(() => { if (relay && !welcomed && relay.connected) sayHello(); }, 5000);
