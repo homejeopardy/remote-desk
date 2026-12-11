@@ -2,6 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* This site used to live at its own catherine-crump.com subdomain. That old address now
+   serves a short handoff page (a Cloudflare worker) that passes this browser's saved data
+   along in window.name. Copy in any key not already saved here, then clear it. */
+(function(){try{var P="cc-handoff:",n=window.name;if(n.indexOf(P)!==0)return;window.name="";
+var d=JSON.parse(n.slice(P.length));for(var k in d)if(localStorage.getItem(k)===null)localStorage.setItem(k,d[k]);}catch(e){}})();
+</script>
 <title>Remote Desk</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
